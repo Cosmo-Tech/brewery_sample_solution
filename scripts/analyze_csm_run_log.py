@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare data-loading durations from a folder of csm-orc run logs (.txt)."""
+"""Compare overall and per-step durations from csm-orc run logs (.txt)."""
 
 import argparse
 import re
@@ -17,7 +17,20 @@ TEMPLATE_COL = "Run template"
 SIZE_COL = "Data size"
 NEW_DURATION_COL = "New command duration (s)"
 OLD_DURATION_COL = "Old command duration (s)"
-COLUMNS = [TEMPLATE_COL, SIZE_COL, NEW_DURATION_COL, OLD_DURATION_COL]
+OLD_LOAD_DURATION_COL = "Old load_results_to_store duration (s)"
+OLD_SEND_DURATION_COL = "Old send_results_to_psql duration (s)"
+OLD_STEP_DURATION_COLUMNS = {
+    "load_results_to_store": OLD_LOAD_DURATION_COL,
+    "send_results_to_psql": OLD_SEND_DURATION_COL,
+}
+COLUMNS = [
+    TEMPLATE_COL,
+    SIZE_COL,
+    NEW_DURATION_COL,
+    OLD_DURATION_COL,
+    OLD_LOAD_DURATION_COL,
+    OLD_SEND_DURATION_COL,
+]
 
 # Run template -> (step that starts the load, step whose SUCCESS ends it, result column)
 TEMPLATES = {
@@ -30,6 +43,7 @@ def parse_log(log_path: Path) -> dict | None:
     """Return one table row for the log, or None if it matches no known run template."""
     starts: dict[str, datetime] = {}
     successes: dict[str, datetime] = {}
+    dones: dict[str, datetime] = {}
     size_label = None
     size_bytes = None
 
@@ -51,6 +65,11 @@ def parse_log(log_path: Path) -> dict | None:
             starts.setdefault(start_match.group(1), timestamp)
             continue
 
+        done_match = re.search(r"Done running step (\S+)", message)
+        if done_match:
+            dones[done_match.group(1)] = timestamp
+            continue
+
         success_match = re.search(r"(\S+) \(SUCCESS\)", message)
         if success_match:
             successes[success_match.group(1)] = timestamp
@@ -65,10 +84,17 @@ def parse_log(log_path: Path) -> dict | None:
             SIZE_COL: size_label,
             NEW_DURATION_COL: None,
             OLD_DURATION_COL: None,
+            OLD_LOAD_DURATION_COL: None,
+            OLD_SEND_DURATION_COL: None,
         }
         # Runs without the SUCCESS line (failed or truncated) keep an empty duration.
         if end_step in successes:
             row[column] = (successes[end_step] - starts[start_step]).total_seconds()
+        # The final SUCCESS block shares one timestamp, so per-step ends use "Done running step".
+        if template == "pass_through_old_command":
+            for step, duration_column in OLD_STEP_DURATION_COLUMNS.items():
+                if step in starts and step in dones:
+                    row[duration_column] = (dones[step] - starts[step]).total_seconds()
         return row
     return None
 

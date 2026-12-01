@@ -1,0 +1,50 @@
+{
+  "steps": [
+    {
+      "id": "fetch_parameters",
+      "command": "csm-data",
+      "arguments": [
+        "api",
+        "run-load-data"
+      ],
+      "useSystemEnvironment": true
+    },
+    {
+      "id": "generate_output_data",
+      "command": "python",
+      "arguments": [
+        "code/run_templates/pass_through_canonical_old_command/generate_csv_files.py"
+      ],
+      "precedents": [
+        "fetch_parameters"
+      ],
+      "useSystemEnvironment": true
+    },
+    {
+      "id": "load_results_to_store",
+      "command": "csm-data",
+      "arguments": [
+        "store",
+        "load-csv-folder",
+        "--csv-folder",
+        "$CSM_OUTPUT_ABSOLUTE_PATH"
+      ],
+      "useSystemEnvironment": true,
+      "precedents": [
+        "generate_output_data"
+      ]
+    },
+    {
+      "id": "send_results_to_psql",
+      "command": "csm-data",
+      "arguments": [
+        "store",
+        "output"
+      ],
+      "precedents": [
+        "load_results_to_store"
+      ],
+      "useSystemEnvironment": true
+    }
+  ]
+}

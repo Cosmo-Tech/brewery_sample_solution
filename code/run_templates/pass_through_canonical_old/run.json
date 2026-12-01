@@ -13,7 +13,7 @@
       "id": "generate_output_data",
       "command": "python",
       "arguments": [
-        "code/run_templates/pass_through_canonical_old_command/generate_csv_files.py"
+        "code/run_templates/pass_through_canonical_old/generate_csv_files.py"
       ],
       "precedents": [
         "fetch_parameters"
